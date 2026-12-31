@@ -22,6 +22,9 @@ the live heart reading. Nothing else is forwarded, and it listens on this comput
   and gaps where the ring took no reading.
 - Sleeps shorter than three hours are treated as naps and left out.
 - The live heart is off until started, and stops after two minutes.
+- Nothing syncs in the background. If the data is more than half an hour old when the
+  page opens, it reads the ring straight away, and the header always shows when the ring
+  was last read.
 
 What is planned next is in `TODO.md`.
 
