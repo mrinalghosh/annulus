@@ -1,4 +1,4 @@
-# halo-dash
+# annulus
 
 Design explorations for a personal dashboard for Oura ring data: desktop, phone and web
 directions, drawn as artboards for a Claude Design canvas.
