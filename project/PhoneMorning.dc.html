@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Home, morning, light</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&family=Spectral:ital,wght@0,400;0,500;1,400&display=swap">
+<style>
+body{margin:0}
+a{color:#141414}a:hover{color:#6b6a64}
+@keyframes beat{0%{transform:scale(1)}10%{transform:scale(1.16)}22%{transform:scale(1)}34%{transform:scale(1.07)}48%{transform:scale(1)}100%{transform:scale(1)}}
+@keyframes ring{0%{transform:scale(1);opacity:.55}70%{transform:scale(1.9);opacity:0}100%{transform:scale(1.9);opacity:0}}
+.beat{animation:beat var(--d) ease-out infinite}
+.beat-ring{animation:ring var(--d) ease-out infinite}
+@media (prefers-reduced-motion: reduce){.beat,.beat-ring{animation:none}}
+</style>
+</helmet>
+<div style="width: 390px; min-height: 1380px; box-sizing: border-box; background: #fafafa; color: #141414; font-family: 'Spectral', Georgia, serif; display: flex; flex-direction: column">
+<div style="display: flex; align-items: center; padding: 0 20px; height: 48px; border-bottom: 1px solid #141414; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px">
+<div style="font-weight: 700">ring/archive <span style="font-weight: 400; color: #6b6a64">/ mon 28 dec · 07:40</span></div>
+<div style="margin-left: auto; color: #6b6a64; font-size: 11px">74%</div>
+</div>
+<div style="padding: 24px 20px 28px; display: flex; flex-direction: column; gap: 14px">
+<div style="display: flex; align-items: center; gap: 8px; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 10px; letter-spacing: 0.16em; text-transform: uppercase; color: #6b6a64"><span style="width: 6px; height: 6px; border-radius: 50%; background: {{accent}}"></span>last night · mon 28 dec</div>
+<div style="display: flex; height: 114px; align-items: flex-start; gap: 1px">
+<sc-for list="{{ segs }}" as="s" hint-placeholder-count="12">
+<div style="flex-grow: {{ s.grow }}; flex-basis: 0; height: 24px; margin-top: {{ s.top }}; background: {{ s.bg }}"></div>
+</sc-for>
+</div>
+<div style="display: flex; justify-content: space-between; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 10px; color: #6b6a64"><span>23:48</span><span>03:00</span><span>07:06</span></div>
+<div style="display: flex; gap: 14px; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 10px; color: #6b6a64"><div style="display: flex; align-items: center; gap: 6px"><span style="width: 9px; height: 9px; background: #d9d7cd; border: 1px solid #6b6a64"></span>Awake</div><div style="display: flex; align-items: center; gap: 6px"><span style="width: 9px; height: 9px; background: {{accent}}; border: 1px solid #6b6a64"></span>REM</div><div style="display: flex; align-items: center; gap: 6px"><span style="width: 9px; height: 9px; background: #8d8b84; border: 1px solid #6b6a64"></span>Light</div><div style="display: flex; align-items: center; gap: 6px"><span style="width: 9px; height: 9px; background: #141414; border: 1px solid #6b6a64"></span>Deep</div></div>
+<h1 style="margin: 6px 0 0; font-size: 46px; font-weight: 500; letter-spacing: -0.02em; line-height: 1">7h 18m <em style="font-style: italic; font-weight: 400; font-size: 22px; letter-spacing: 0">mostly quiet</em></h1>
+<p style="margin: 0; font-size: 16px; line-height: 1.4; color: #3b3a36">Asleep at 23:48, up at 07:06. Three short wakings.</p>
+<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border: 1px solid #e4e3dd; font-family: 'JetBrains Mono', ui-monospace, monospace"><div style="border-right: 1px solid #e4e3dd; padding: 12px 12px; display: flex; flex-direction: column; gap: 6px"><div style="font-size: 9.5px; letter-spacing: 0.14em; text-transform: uppercase; color: #6b6a64">Deep</div><div style="font-size: 16px; font-weight: 500">1h 38m <span style="font-size: 10px; font-weight: 400; color: #6b6a64"></span></div></div><div style="border-right: 1px solid #e4e3dd; padding: 12px 12px; display: flex; flex-direction: column; gap: 6px"><div style="font-size: 9.5px; letter-spacing: 0.14em; text-transform: uppercase; color: #6b6a64">REM</div><div style="font-size: 16px; font-weight: 500">1h 56m <span style="font-size: 10px; font-weight: 400; color: #6b6a64"></span></div></div><div style="padding: 12px 12px; display: flex; flex-direction: column; gap: 6px"><div style="font-size: 9.5px; letter-spacing: 0.14em; text-transform: uppercase; color: #6b6a64">Lowest</div><div style="font-size: 16px; font-weight: 500">47 <span style="font-size: 10px; font-weight: 400; color: #6b6a64">bpm</span></div></div></div>
+</div>
+<div style="padding: 22px 20px; border-top: 1px solid #141414; display: flex; align-items: center; gap: 18px">
+<div style="position: relative; width: 56px; height: 56px; flex: none; --d: {{beatDur}}">
+<div class="{{beatClass}}-ring" aria-hidden="true" style="position: absolute; inset: 0; border-radius: 50%; border: 1px solid {{accent}}"></div>
+<div class="{{beatClass}}" aria-hidden="true" style="position: absolute; inset: 16px; border-radius: 50%; background: {{accent}}"></div>
+</div>
+<div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px">
+<div style="display: flex; align-items: center; gap: 8px; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 10px; letter-spacing: 0.16em; text-transform: uppercase; color: #6b6a64">heart · {{liveLabel}}</div>
+<div style="font-size: 34px; font-weight: 500; line-height: 1">{{bpm}} <em style="font-style: italic; font-weight: 400; font-size: 17px">beats a minute</em></div>
+</div>
+<a href="PhoneLiveLight.dc.html" style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; padding: 0 14px; height: 44px; display: flex; align-items: center; border: 1px solid #141414; text-decoration: none; flex: none">Open</a>
+</div>
+<div style="padding: 24px 20px; border-top: 1px solid #e4e3dd; display: flex; flex-direction: column; gap: 12px">
+<div style="display: flex; align-items: center; gap: 8px; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 10px; letter-spacing: 0.16em; text-transform: uppercase; color: #6b6a64">today</div>
+<div style="display: flex; align-items: baseline; justify-content: space-between"><div style="font-size: 34px; font-weight: 500; line-height: 1">4,812 <em style="font-style: italic; font-weight: 400; font-size: 17px">steps</em></div><div style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; color: #6b6a64">of 8,000</div></div>
+<div role="img" aria-label="60 percent of step goal" style="height: 6px; background: #efeee8; border: 1px solid #e4e3dd"><div style="width: 60%; height: 100%; background: #141414"></div></div>
+<div style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; color: #6b6a64">38 active minutes · 312 kcal</div>
+</div>
+<div style="padding: 24px 20px 12px; border-top: 1px solid #e4e3dd; display: flex; flex-direction: column; gap: 4px">
+<div style="display: flex; align-items: center; gap: 8px; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 10px; letter-spacing: 0.16em; text-transform: uppercase; color: #6b6a64">seven-day trend</div>
+<div style="display: flex; align-items: flex-end; gap: 14px; padding: 12px 0; border-bottom: 1px solid #e4e3dd">
+<div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px"><div style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; color: #6b6a64">HRV</div><div style="font-size: 24px; font-weight: 500; line-height: 1">68 <span style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 400; color: #6b6a64">ms · above usual</span></div></div>
+<div aria-hidden="true" style="display: flex; align-items: flex-end; gap: 3px; height: 36px; flex: none">
+<sc-for list="{{ hrv }}" as="b" hint-placeholder-count="7"><div style="width: 7px; height: {{ b.h }}; background: {{ b.bg }}"></div></sc-for>
+</div>
+</div>
+<div style="display: flex; align-items: flex-end; gap: 14px; padding: 12px 0; border-bottom: 1px solid #e4e3dd">
+<div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px"><div style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; color: #6b6a64">Resting heart rate</div><div style="font-size: 24px; font-weight: 500; line-height: 1">54 <span style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 400; color: #6b6a64">bpm · usual</span></div></div>
+<div aria-hidden="true" style="display: flex; align-items: flex-end; gap: 3px; height: 36px; flex: none">
+<sc-for list="{{ rhr }}" as="b" hint-placeholder-count="7"><div style="width: 7px; height: {{ b.h }}; background: {{ b.bg }}"></div></sc-for>
+</div>
+</div>
+</div>
+<div style="padding: 24px 20px; border-top: 1px solid #e4e3dd; display: flex; flex-direction: column; gap: 12px">
+<div style="display: flex; align-items: baseline; justify-content: space-between"><div style="display: flex; align-items: center; gap: 8px; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 10px; letter-spacing: 0.16em; text-transform: uppercase; color: #6b6a64">the week · sleep</div><div style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; color: #6b6a64">avg 7h 03m</div></div>
+<div style="display: flex; align-items: flex-end; gap: 10px; height: 84px">
+<sc-for list="{{ week }}" as="b" hint-placeholder-count="7"><div style="flex: 1; height: {{ b.h }}; background: {{ b.bg }}"></div></sc-for>
+</div>
+<div style="display: flex; gap: 10px; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 10px; color: #6b6a64">
+<sc-for list="{{ week }}" as="b" hint-placeholder-count="7"><div style="flex: 1; text-align: center">{{ b.day }}</div></sc-for>
+</div>
+</div>
+<div style="padding: 24px 20px; border-top: 1px solid #141414; display: flex; flex-direction: column; gap: 10px; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px">
+<div style="display: flex; align-items: center; gap: 8px; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 10px; letter-spacing: 0.16em; text-transform: uppercase; color: #6b6a64">ring</div>
+<div><div style="display: flex; justify-content: space-between; padding: 11px 0; border-bottom: 1px solid #e4e3dd"><span style="color: #6b6a64">battery</span><span>74%</span></div><div style="display: flex; justify-content: space-between; padding: 11px 0; border-bottom: 1px solid #e4e3dd"><span style="color: #6b6a64">last sync</span><span>18:07</span></div><div style="display: flex; justify-content: space-between; padding: 11px 0; border-bottom: 1px solid #e4e3dd"><span style="color: #6b6a64">ring</span><span>gen 3 · fw 3.4.3</span></div></div>
+<button style="font-family: inherit; font-size: 12px; height: 44px; background: #141414; color: #fafafa; border: 1px solid #141414; cursor: pointer">Sync now</button>
+<div style="color: #6b6a64; font-size: 10.5px; text-align: right">sample data</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"bpm":{"editor":"range","default":62,"min":40,"max":140,"step":1,"unit":"bpm"},"accent":{"editor":"color","default":"#ff5a36","options":["#ff5a36","#6f6cf5","#1f9d6b"]},"$preview":{"width":390,"height":1380}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { live: true, haptic: true }; }
+  renderVals() {
+    const bpm = this.props.bpm ?? 62;
+    const accent = this.props.accent ?? '#ff5a36';
+    const live = this.state.live;
+    const C = { a: '#d9d7cd', l: '#8d8b84', d: '#141414', r: accent };
+    const lvl = { a: 0, r: 1, l: 2, d: 3 };
+    const night = [['a',6],['l',22],['d',48],['l',30],['r',18],['l',34],['d',36],['l',26],['r',28],['a',4],['l',40],['r',34],['l',30],['d',14],['l',28],['r',36],['a',4]];
+    const bars = (xs, max, px, hi) => xs.map((v, i) => ({ h: Math.round(v / max * px) + 'px', bg: i === xs.length - 1 ? accent : hi }));
+    const week = [6.4, 7.1, 5.8, 7.6, 6.9, 8.2, 7.3];
+    const days = ['T', 'W', 'T', 'F', 'S', 'S', 'M'];
+    return {
+      bpm: bpm, accent: accent, ibi: Math.round(60000 / bpm),
+      segs: night.map(([s, m]) => ({ grow: m, top: (lvl[s] * 30) + 'px', bg: C[s] })),
+      segsSmall: night.map(([s, m]) => ({ grow: m, top: (lvl[s] * 16) + 'px', bg: C[s] })),
+      hrv: bars([52, 61, 48, 66, 59, 71, 68], 80, 36, '#8d8b84'),
+      rhr: bars([56, 55, 58, 54, 55, 53, 54], 62, 36, '#8d8b84'),
+      week: bars(week, 9, 84, '#8d8b84').map((b, i) => ({ ...b, day: days[i] })),
+      beatClass: live ? 'beat' : '',
+      beatDur: (60 / bpm).toFixed(2) + 's',
+      liveLabel: live ? 'live' : 'paused',
+      toggleLabel: live ? 'Pause' : 'Go live',
+      toggle: () => this.setState({ live: !live }),
+      hapticLabel: this.state.haptic ? 'Haptic pulse on' : 'Haptic pulse off',
+      toggleHaptic: () => this.setState({ haptic: !this.state.haptic }),
+    };
+  }
+}
+</script>
+</body>
+</html>
