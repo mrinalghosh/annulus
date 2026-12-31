@@ -163,7 +163,9 @@ function geometry() {
     for (let min = win.lo; min <= win.hi; min += MESH_MIN) mins.push(min);
     // heart rate on a regular grid of times, for the mesh drawn between the nights
     const grid = state.nights.map((n, i) => mins.map((min) => valueAt(pts[i], n.anchor + min * 60)));
-    geo = { win, sc: scale(win), runs: state.nights.map((n) => runsFor(n, win)), mins, grid };
+    // and the sleep stage in each column of that grid, for the colour between the nights
+    const stages = state.nights.map((n) => mins.map((min) => stageAny(n.anchor + (min + MESH_MIN / 2) * 60)));
+    geo = { win, sc: scale(win), runs: state.nights.map((n) => runsFor(n, win)), mins, grid, stages };
   }
   return geo;
 }
@@ -232,7 +234,7 @@ const MESH_MIN = 20; // minutes between the mesh lines that run from night to ni
 function drawTable() {
   const el = $('table'), N = state.nights.length, W = el.clientWidth, H = el.clientHeight;
   if (!W || !H || !N) return;
-  const { win, sc, runs, mins, grid } = geometry();
+  const { win, sc, runs, mins, grid, stages } = geometry();
   const gutterL = 88, gutterR = 40, axis = 20;
   const rw = Math.max(120, W - gutterL - gutterR), vx = gutterL + rw / 2;
   const frontBase = H - axis - 3, horizon = H * 0.06, rh = frontBase * 0.68;
@@ -253,8 +255,14 @@ function drawTable() {
     };
   };
   const cross = N <= 4 ? 6 : N <= 10 ? 4 : 2; // pieces each gap between nights is cut into
-  const front = Math.round(state.pos), locked = Math.abs(state.pos - front) < 0.02;
-  let out = '', labels = '', lastLabel = -99;
+  const front = state.sel, locked = Math.abs(state.pos - front) < 0.02;
+  // Between two nights the surface is coloured by how their stages compare at each time
+  // of night: the earlier night's stage colour at its edge bleeding into the later one's.
+  // Daytime has no colour, so sleep fades out towards a night that was awake then.
+  const KEYS = ['deep', 'light', 'rem', 'awake', 'day'];
+  let out = '<defs>' + KEYS.flatMap((a) => KEYS.map((b) => a === 'day' && b === 'day' ? '' :
+    `<linearGradient id="bleed-${a}-${b}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${css('--' + (a === 'day' ? b : a))}" stop-opacity="${a === 'day' ? 0 : 1}"/><stop offset="1" stop-color="${css('--' + (b === 'day' ? a : b))}" stop-opacity="${b === 'day' ? 0 : 1}"/></linearGradient>`)).join('') + '</defs>';
+  let labels = '', lastLabel = -99;
   for (let i = 0; i < N; i++) { // back to front
     const m = slice(i);
     if (m.show <= 0) continue;
@@ -264,6 +272,13 @@ function drawTable() {
     // night, and lines across at even steps of the way, each a blend of the two nights
     if (i > 0 && m.show > 0) {
       const b = slice(i - 1), g0 = grid[i - 1], g1 = grid[i];
+      const s0 = stages[i - 1], s1 = stages[i], tint = (0.42 * m.show * Math.max(0.5, b.near)).toFixed(2);
+      for (let j = 0; j + 1 < mins.length; j++) {
+        if ((s0[j] === 'day' && s1[j] === 'day') || g0[j] == null || g0[j + 1] == null || g1[j] == null || g1[j + 1] == null) continue;
+        const far0 = b.xm(mins[j]).toFixed(1) + ',' + b.y(g0[j]).toFixed(1), far1 = b.xm(mins[j + 1]).toFixed(1) + ',' + b.y(g0[j + 1]).toFixed(1);
+        const near0 = m.xm(mins[j]).toFixed(1) + ',' + m.y(g1[j]).toFixed(1), near1 = m.xm(mins[j + 1]).toFixed(1) + ',' + m.y(g1[j + 1]).toFixed(1);
+        out += `<polygon points="${far0} ${far1} ${near1} ${near0}" fill="url(#bleed-${s0[j]}-${s1[j]})" opacity="${tint}"/>`;
+      }
       const ink = `stroke="${css('--ink')}" fill="none" opacity="${(0.3 * m.show * Math.max(0.45, b.near)).toFixed(2)}"`;
       let d = '';
       mins.forEach((min, j) => {
@@ -319,7 +334,7 @@ function glide() {
 function drawDetail() {
   const el = $('detail'), n = state.nights[state.sel], W = el.clientWidth, H = el.clientHeight;
   if (!W || !H || !n) return;
-  const row = 10, hyp = 4 * row, h = H - 18 - hyp - 6;
+  const row = 10, hyp = 4 * row, h = Math.max(40, H - 18 - hyp - 6);
   const { win, sc, runs } = geometry(), m = mapper(n, win, sc, W, h, 12);
   let out = '';
   // label every other line when the chart is too short to fit them all
@@ -344,7 +359,7 @@ function drawDetail() {
 function drawCursor() {
   const n = state.nights[state.sel], line = document.getElementById('cursor'), W = $('detail').clientWidth;
   if (!n || !line) return;
-  const win = windowMin(), min = win.lo + state.frac * (win.hi - win.lo), u = n.anchor + min * 60;
+  const { win } = geometry(), min = win.lo + state.frac * (win.hi - win.lo), u = n.anchor + min * 60;
   line.setAttribute('x1', state.frac * W); line.setAttribute('x2', state.frac * W);
   let near = null;
   pointsFor(n, win).forEach((p) => { if (p.edge) return; if (!near || Math.abs(p.t - u) < Math.abs(near.t - u)) near = p; });
@@ -547,20 +562,29 @@ async function heartStart() {
 
 function wire() {
   const table = $('table');
-  // Scrolling moves along the surface freely; when it stops, the view locks onto the
-  // nearest night.
-  let lock = 0;
+  // Scrolling moves along the surface freely; when it stops, the view locks onto a
+  // night. A scroll that has clearly left the night it started on carries through to the
+  // next one in that direction, so one notch of a mouse wheel moves one night.
+  let lock = 0, from = null; // from: where this scroll began, and the night chosen then
   table.addEventListener('wheel', (e) => {
-    const max = state.nights.length - 1, to = clamp(state.pos + e.deltaY * 0.004, 0, max);
+    const px = e.deltaY * (e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? 400 : 1); // lines and pages, as pixels
+    const max = state.nights.length - 1, to = clamp(state.pos + px * 0.004, 0, max);
     if (to === state.pos) return; // at either end, let the page scroll
     e.preventDefault();
     cancelAnimationFrame(gliding);
+    if (from == null) from = { pos: state.pos, sel: state.sel };
     state.pos = to;
     const near = Math.round(to);
     if (near !== state.sel) choose(near);
     drawTable();
     clearTimeout(lock);
-    lock = setTimeout(glide, 140);
+    lock = setTimeout(() => {
+      const moved = state.pos - from.pos;
+      const rest = Math.abs(moved) < 0.15 ? from.sel : clamp(moved > 0 ? Math.ceil(state.pos - 0.02) : Math.floor(state.pos + 0.02), 0, max);
+      from = null;
+      if (rest !== state.sel) choose(rest);
+      glide();
+    }, 140);
   }, { passive: false });
   table.addEventListener('keydown', (e) => {
     const d = { ArrowUp: -1, ArrowLeft: -1, ArrowDown: 1, ArrowRight: 1 }[e.key];

@@ -20,6 +20,9 @@ the live heart reading. Nothing else is forwarded, and it listens on this comput
 - The nights form a surface seen in perspective: the night you are on is the front
   line, earlier nights recede behind it, and a mesh joins them. Scroll over it, or use
   the arrow keys, to move along it; when you stop it locks onto the nearest night.
+- Between two nights the surface is coloured by how their sleep stages compare at each
+  time: the earlier night's stage colour bleeds into the later night's. Where one of them
+  was awake for the day, the colour fades out.
 - Night shows the hours around sleep, widened to take in that day's naps. 24 hours shows
   noon to noon, with daytime in grey.
 - The heart-rate line is unbroken. Stretches the ring did not record are joined by a
