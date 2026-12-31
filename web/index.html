@@ -19,54 +19,58 @@
 </header>
 
 <main id="app" hidden>
-  <section class="hero">
-    <div class="hero-text">
+  <aside class="side">
+    <div class="head">
       <div class="eyebrow" id="night-date"></div>
       <h1 id="night-asleep"></h1>
       <p class="lede" id="night-line"></p>
       <div class="dim" id="night-bed"></div>
     </div>
-    <div class="hero-table">
+    <dl id="stats" class="stats"></dl>
+    <p class="dim note" id="stage-note" hidden>Sleep stages are open_health's estimate from heart rate, heart rate variability and movement, not Oura's own staging. Treat the split between deep, light and REM as approximate.</p>
+  </aside>
+
+  <section class="wave">
+    <div class="controls">
       <div class="span-switch" role="group" aria-label="Time span">
         <button class="btn quiet" type="button" data-span="night" aria-pressed="true">Night</button>
         <button class="btn quiet" type="button" data-span="day" aria-pressed="false">24 hours</button>
       </div>
-      <div id="table" class="table" tabindex="0" role="group" aria-label="Nights. Scroll or use the arrow keys to move between them."></div>
-      <div class="scrub">
-        <button id="prev" class="btn quiet" type="button" aria-label="Earlier night">←</button>
-        <input id="night-range" type="range" min="0" max="0" step="1" value="0" aria-label="Scrub through the nights">
-        <button id="next" class="btn quiet" type="button" aria-label="Later night">→</button>
-      </div>
+      <button id="prev" class="btn quiet" type="button" aria-label="Earlier night">←</button>
+      <input id="night-range" type="range" min="0" max="0" step="1" value="0" aria-label="Scrub through the nights">
+      <button id="next" class="btn quiet" type="button" aria-label="Later night">→</button>
       <div class="dim" id="table-note"></div>
     </div>
+    <div id="table" class="table" tabindex="0" role="group" aria-label="Nights. Scroll or use the arrow keys to move between them."></div>
   </section>
 
-  <section>
-    <div class="eyebrow">this night, minute by minute</div>
-    <div id="detail" class="detail"></div>
-    <div class="scrub">
-      <input id="time-range" type="range" min="0" max="100" step="1" value="50" aria-label="Scrub through this night">
+  <section class="minute">
+    <div class="minute-head">
+      <div class="eyebrow">this night, minute by minute</div>
       <div id="readout" class="readout"></div>
     </div>
-    <dl id="stats" class="stats"></dl>
-    <p class="dim note" id="stage-note" hidden>Sleep stages here are estimated by open_health from heart rate, heart rate variability and movement. They are not Oura's own staging, so treat the split between deep, light and REM as approximate.</p>
+    <div id="detail" class="detail"></div>
+    <input id="time-range" type="range" min="0" max="100" step="1" value="50" aria-label="Scrub through this night">
   </section>
 
-  <section class="pair">
+  <section class="strip">
     <div class="card">
       <div class="eyebrow">live heart</div>
       <div id="heart-off">
-        <div class="serif">Off.</div>
-        <p class="dim">Starting it connects to the ring and reads your pulse for two minutes, then stops by itself.</p>
-        <button id="heart-start" class="btn" type="button">Start live heart</button>
-        <p class="dim" id="heart-msg" role="status"></p>
+        <div class="inline">
+          <div class="serif">Off.</div>
+          <button id="heart-start" class="btn" type="button">Start live heart</button>
+        </div>
+        <p class="dim" id="heart-msg" role="status">Reads your pulse from the ring for two minutes, then stops by itself.</p>
       </div>
       <div id="heart-on" hidden>
         <div class="pulse" id="pulse" aria-hidden="true"><div class="pulse-ring"></div><div class="pulse-core"><i></i></div></div>
         <div class="heart-read">
-          <div class="bpm" id="bpm">··</div>
+          <div class="inline">
+            <div class="bpm" id="bpm">··</div>
+            <button id="heart-stop" class="btn quiet" type="button">Stop</button>
+          </div>
           <div class="eyebrow" id="heart-sub">connecting</div>
-          <button id="heart-stop" class="btn quiet" type="button">Stop</button>
         </div>
       </div>
     </div>
@@ -75,11 +79,8 @@
       <div class="serif" id="steps"></div>
       <p class="dim" id="steps-note"></p>
     </div>
-  </section>
-
-  <section class="pair">
     <div class="card">
-      <div class="eyebrow">resting heart rate · by night</div>
+      <div class="eyebrow">resting hr · by night</div>
       <div class="bars" id="trend-rhr" aria-hidden="true"></div>
       <p class="dim" id="trend-rhr-note"></p>
     </div>
