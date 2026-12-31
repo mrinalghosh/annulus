@@ -11,6 +11,7 @@ const MON = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct
 const MAX_NIGHTS = 21;
 const GAP_S = 750; // two readings further apart than this are not joined by a line
 const LIVE_SECONDS = 120;
+const STALE_S = 30 * 60; // older than this when the page opens, and it syncs by itself
 const MIN_NIGHT_S = 3 * 3600; // a shorter sleep is a nap, not a night
 
 const $ = (id) => document.getElementById(id);
@@ -20,7 +21,7 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const hm = (min) => { const m = ((Math.round(min) % 1440) + 1440) % 1440; return String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'); };
 const dur = (sec) => { const m = Math.round(sec / 60); return Math.floor(m / 60) + 'h ' + String(m % 60).padStart(2, '0') + 'm'; };
 
-const state = { nights: [], bins: [], tz: 0, summary: null, sel: 0, span: 'night', frac: 0.5 };
+const state = { nights: [], bins: [], tz: 0, summary: null, sel: 0, span: 'night', frac: 0.5, syncedAt: null, syncedHm: '', syncNote: '', autoSynced: false };
 
 // ---------- data ----------
 
@@ -284,12 +285,11 @@ function pick(i) {
 function drawHeader() {
   const s = state.summary, d = s.device || {};
   $('device').textContent = [Number.isFinite(d.battery_pct) ? 'battery ' + d.battery_pct + '%' : '', d.firmware ? 'firmware ' + d.firmware : ''].filter(Boolean).join(' · ');
-  let text = 'not synced yet';
-  if (Number.isFinite(d.fresh_hours)) {
-    const h = d.fresh_hours + Math.max(0, Date.now() / 1000 - (s.generated_at || Date.now() / 1000)) / 3600;
-    text = 'last synced ' + (h < 1 ? Math.max(1, Math.round(h * 60)) + ' min' : h < 48 ? Math.round(h) + ' h' : Math.round(h / 24) + ' days') + ' ago';
-  }
-  $('synced').textContent = text;
+  // open_health reports how long ago the ring was last read; keep the moment itself so
+  // the label stays true while the page sits open
+  state.syncedAt = Number.isFinite(d.fresh_hours) ? (s.generated_at || Date.now() / 1000) - d.fresh_hours * 3600 : null;
+  state.syncedHm = d.synced_hm || '';
+  drawSynced();
   const today = new Date(Date.now() + state.tz * 3600e3).toISOString().slice(0, 10);
   const a = (s.activity_daily || {})[today];
   if (a && a.steps > 0) {
@@ -301,6 +301,18 @@ function drawHeader() {
     $('steps').textContent = 'Nothing yet.';
     $('steps-note').textContent = 'No activity has been synced for today.';
   }
+}
+
+function syncAge() { return state.syncedAt == null ? Infinity : Date.now() / 1000 - state.syncedAt; }
+
+function drawSynced() {
+  let text = 'never synced';
+  if (state.syncedAt != null) {
+    const h = syncAge() / 3600;
+    const ago = h < 1 / 60 ? 'just now' : (h < 1 ? Math.round(h * 60) + ' min' : h < 48 ? Math.round(h) + ' h' : Math.round(h / 24) + ' days') + ' ago';
+    text = 'last synced ' + ago + (h < 24 && state.syncedHm ? ' · ' + state.syncedHm : '');
+  }
+  $('synced').textContent = (state.syncNote ? state.syncNote + ' · ' : '') + text;
 }
 
 // ---------- loading ----------
@@ -320,28 +332,39 @@ async function load() {
   }
   const p = prepare(summary, hourly);
   const keep = state.nights[state.sel] && state.nights[state.sel].start;
+  const wasLatest = state.sel === state.nights.length - 1; // then follow a newly synced night
   Object.assign(state, { summary, tz: p.tz, nights: p.nights, bins: p.bins });
   drawHeader();
   if (!p.nights.length) return showEmpty('No nights yet.', 'open_health has no night with sleep stages. Wear the ring overnight, then sync.', '');
   const again = p.nights.findIndex((n) => n.start === keep);
-  state.sel = again >= 0 ? again : p.nights.length - 1;
+  state.sel = again >= 0 && !wasLatest ? again : p.nights.length - 1;
   $('empty').hidden = true; $('app').hidden = false;
   drawAll();
+}
+
+// What is on screen is only as new as the last sync, and nothing syncs in the
+// background. So when the page opens on old data, read the ring straight away.
+async function start() {
+  await load();
+  if (state.summary && !state.autoSynced && syncAge() > STALE_S) { state.autoSynced = true; sync(); }
 }
 
 // ---------- sync and live heart ----------
 
 async function sync() {
   const b = $('sync');
+  if (b.disabled) return;
   b.disabled = true; b.textContent = 'Syncing…';
-  let msg = '';
+  state.syncNote = 'reading the ring'; drawSynced();
+  let note = '';
   try {
     const j = await (await fetch('/api/sync', { method: 'POST', headers: { 'X-Annulus': '1' } })).json();
-    if (!j.ok) msg = j.message || j.error || 'Sync failed.';
-  } catch (e) { msg = 'Sync failed: open_health is not answering.'; }
+    if (!j.ok) note = 'sync failed: ' + (j.message || j.error || 'no reason given');
+  } catch (e) { note = 'sync failed: open_health is not answering'; }
+  state.syncNote = note;
   await load();
+  drawSynced();
   b.disabled = false; b.textContent = 'Sync now';
-  if (msg) $('synced').textContent = msg;
 }
 
 const heart = { abort: null, timer: null, left: 0 };
@@ -425,11 +448,12 @@ function wire() {
     drawAll();
   }));
   $('sync').addEventListener('click', sync);
-  $('retry').addEventListener('click', load);
+  $('retry').addEventListener('click', start);
   $('heart-start').addEventListener('click', heartStart);
   $('heart-stop').addEventListener('click', () => heartStop(''));
   new ResizeObserver(() => { if (!$('app').hidden) { drawTable(); drawDetail(); } }).observe($('table'));
 }
 
 wire();
-load();
+start();
+setInterval(drawSynced, 30000);
