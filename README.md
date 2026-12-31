@@ -20,7 +20,8 @@ the live heart reading. Nothing else is forwarded, and it listens on this comput
 - Scroll over the wave, or use the arrow keys, to move through the nights.
 - Night shows the hours around sleep. 24 hours shows noon to noon, with daytime in grey
   and gaps where the ring took no reading.
-- Sleeps shorter than three hours are treated as naps and left out.
+- Sleeps shorter than three hours are naps. They don't get a line of their own, but the
+  24-hour view colours them by sleep stage and the night's figures list them.
 - The live heart is off until started, and stops after two minutes.
 - Nothing syncs in the background. If the data is more than half an hour old when the
   page opens, it reads the ring straight away, and the header always shows when the ring
