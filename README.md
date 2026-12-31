@@ -17,11 +17,18 @@ and open http://127.0.0.1:8091. `serve.py` needs only Python 3. It serves `web/`
 passes four requests through to open_health: the summary, the heart-rate slots, sync and
 the live heart reading. Nothing else is forwarded, and it listens on this computer only.
 
-- Scroll over the wave, or use the arrow keys, to move through the nights.
-- Night shows the hours around sleep. 24 hours shows noon to noon, with daytime in grey
-  and gaps where the ring took no reading.
-- Sleeps shorter than three hours are naps. They don't get a line of their own, but the
-  24-hour view colours them by sleep stage and the night's figures list them.
+- The nights form a surface seen in perspective: the night you are on is the front
+  line, earlier nights recede behind it, and a mesh joins them. Scroll over it, or use
+  the arrow keys, to move along it; when you stop it locks onto the nearest night.
+- Night shows the hours around sleep, widened to take in that day's naps. 24 hours shows
+  noon to noon, with daytime in grey.
+- The heart-rate line is unbroken. Stretches the ring did not record are joined by a
+  straight line, and hovering over one reads "no reading". Only a stretch longer than
+  six hours is left open.
+- Sleeps shorter than three hours are naps. They don't get a line of their own, but both
+  views colour them by sleep stage and the night's figures list them.
+- Everything fits on one screen with no scrolling when the window is at least 1000 by
+  620 pixels. In a smaller window the page stacks and scrolls.
 - The live heart is off until started, and stops after two minutes.
 - Nothing syncs in the background. If the data is more than half an hour old when the
   page opens, it reads the ring straight away, and the header always shows when the ring

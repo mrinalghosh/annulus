@@ -45,6 +45,5 @@ other tools. halo is the separate bridge that reads the ring and sends OSC to To
 - [ ] Light theme.
 - [ ] Clock times follow this computer's current time zone, so nights shift after travel.
       Find out whether open_health can report the zone each night was recorded in.
-- [ ] Show naps in the Night view too. They appear only in the 24-hour view now.
 - [ ] The live heart is wired up but has not been tested against a ring. Sync has.
 - [ ] Sync in the background on a schedule, so the page is current before it is opened.
