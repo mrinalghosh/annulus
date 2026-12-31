@@ -1,0 +1,184 @@
+{
+ "v": 3,
+ "createdOnFiles": {
+  "v": 1,
+  "at": "2026-12-29T02:30:00Z"
+ },
+ "title": "Ring dashboard: design directions",
+ "launch": {
+  "view": "canvas",
+  "page": "desktop"
+ },
+ "pages": [
+  {
+   "id": "desktop",
+   "name": "Desktop"
+  },
+  {
+   "id": "phone",
+   "name": "Phone"
+  },
+  {
+   "id": "web",
+   "name": "Web directions"
+  }
+ ],
+ "boards": {
+  "Main.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1280,
+   "h": 640,
+   "title": "A \u00b7 Terminal",
+   "expand": "fill",
+   "is_interactive": true,
+   "page": "web"
+  },
+  "Editorial.dc.html": {
+   "x": 1360,
+   "y": 0,
+   "w": 1280,
+   "h": 1100,
+   "title": "B \u00b7 Editorial",
+   "expand": "fill",
+   "is_interactive": true,
+   "page": "web"
+  },
+  "Stage.dc.html": {
+   "x": 2720,
+   "y": 0,
+   "w": 1280,
+   "h": 900,
+   "title": "C \u00b7 Stage",
+   "expand": "fill",
+   "is_interactive": true,
+   "page": "web"
+  },
+  "PhoneMorning.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 390,
+   "h": 1380,
+   "title": "Home \u00b7 morning \u00b7 light",
+   "page": "phone",
+   "is_interactive": true
+  },
+  "PhoneLiveLight.dc.html": {
+   "x": 470,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Live heart \u00b7 light",
+   "page": "phone",
+   "is_interactive": true
+  },
+  "PhoneEvening.dc.html": {
+   "x": 940,
+   "y": 0,
+   "w": 390,
+   "h": 1450,
+   "title": "Home \u00b7 evening \u00b7 dark",
+   "page": "phone",
+   "is_interactive": true
+  },
+  "PhoneLiveDark.dc.html": {
+   "x": 1410,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Live heart \u00b7 dark",
+   "page": "phone",
+   "is_interactive": true
+  },
+  "DeskLong.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1440,
+   "h": 1880,
+   "title": "1 \u00b7 Long page",
+   "expand": "fill",
+   "is_interactive": true,
+   "page": "desktop"
+  },
+  "DeskSplit.dc.html": {
+   "x": 1520,
+   "y": 0,
+   "w": 1440,
+   "h": 1080,
+   "title": "2 \u00b7 Nights beside the night",
+   "expand": "fill",
+   "is_interactive": true,
+   "page": "desktop"
+  },
+  "DeskStage.dc.html": {
+   "x": 3040,
+   "y": 0,
+   "w": 1440,
+   "h": 960,
+   "title": "3 \u00b7 Stage",
+   "expand": "fill",
+   "is_interactive": true,
+   "page": "desktop"
+  }
+ },
+ "order": [
+  "Main.dc.html",
+  "Editorial.dc.html",
+  "Stage.dc.html",
+  "PhoneMorning.dc.html",
+  "PhoneLiveLight.dc.html",
+  "PhoneEvening.dc.html",
+  "PhoneLiveDark.dc.html",
+  "DeskLong.dc.html",
+  "DeskSplit.dc.html",
+  "DeskStage.dc.html"
+ ],
+ "notes": {
+  "t1": {
+   "x": 0,
+   "y": -300,
+   "text": "Three directions: last night and live heart",
+   "kind": "title1",
+   "maxW": 4000,
+   "page": "web"
+  },
+  "n1": {
+   "x": 0,
+   "y": 1220,
+   "w": 420,
+   "text": "All numbers are sample data, not from your ring. Press Play on an artboard to see the pulse; the bpm slider is under Tweaks.",
+   "page": "web"
+  },
+  "t2": {
+   "x": 0,
+   "y": -300,
+   "text": "Phone: home changes with time of day and follows the phone's theme",
+   "kind": "title1",
+   "maxW": 1800,
+   "page": "phone"
+  },
+  "n2": {
+   "x": 1900,
+   "y": 0,
+   "w": 360,
+   "page": "phone",
+   "text": "Sample data throughout. Morning: last night leads, chart first. Afternoon and evening: live heart leads, then steps. Light and dark are the same design; each follows the phone's setting. Press Play, then Open, to move between home and the live view."
+  },
+  "t3": {
+   "x": 0,
+   "y": -300,
+   "text": "Desktop: three layouts around the wavetable",
+   "kind": "title1",
+   "maxW": 4480,
+   "page": "desktop"
+  },
+  "n3": {
+   "x": 4640,
+   "y": 0,
+   "w": 420,
+   "page": "desktop",
+   "text": "Sample data throughout. Each line is one night: its height is heart rate, its colour is the sleep stage. Press Play, then scroll over the wave (or drag the slider) to move through the nights. Under Tweaks: span switches between the night (22:00 to 09:00) and a full 24 hours from noon to noon, where daytime is grey and gaps are times with no reading; palette switches thermal, aurora, mono. Live heart is off until you start it and stops after two minutes."
+  }
+ },
+ "designSystems": []
+}
