@@ -21,7 +21,7 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const hm = (min) => { const m = ((Math.round(min) % 1440) + 1440) % 1440; return String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'); };
 const dur = (sec) => { const m = Math.round(sec / 60); return Math.floor(m / 60) + 'h ' + String(m % 60).padStart(2, '0') + 'm'; };
 
-const state = { nights: [], bins: [], tz: 0, summary: null, sel: 0, span: 'night', frac: 0.5, syncedAt: null, syncedHm: '', syncNote: '', autoSynced: false };
+const state = { nights: [], bins: [], tz: 0, summary: null, sel: 0, span: 'night', frac: 0.5, syncedAt: null, syncedHm: '', syncNote: '', autoSynced: false, sleeps: [] };
 
 // ---------- data ----------
 
@@ -71,19 +71,31 @@ function prepareNight(n, tz) {
 
 function prepare(summary, hourly) {
   const tz = Number(summary.tz) || 0;
-  // open_health reports naps as nights too. Keep sleeps of three hours or more, and
-  // where a day still has two, the longer one.
-  const staged = (summary.nights || []).filter((n) => n.stages_full && n.stages_full.length && n.start_unix && n.end_unix - n.start_unix >= MIN_NIGHT_S);
+  // open_health reports every staged sleep as a night. All of them keep their stages;
+  // only sleeps of three hours or more get a line of their own in the wavetable (the
+  // longer one where a day has two). The rest are naps, drawn inside the day they fall in.
+  const sleeps = (summary.nights || []).filter((n) => n.stages_full && n.stages_full.length && n.start_unix && n.end_unix > n.start_unix)
+    .sort((a, b) => a.start_unix - b.start_unix).map((n) => prepareNight(n, tz));
   const byDay = new Map();
-  staged.forEach((n) => {
-    const key = n.wake_ymd || n.ymd;
-    const held = byDay.get(key);
-    if (!held || n.end_unix - n.start_unix > held.end_unix - held.start_unix) byDay.set(key, n);
+  sleeps.filter((n) => n.end - n.start >= MIN_NIGHT_S).forEach((n) => {
+    const held = byDay.get(n.anchor);
+    if (!held || n.end - n.start > held.end - held.start) byDay.set(n.anchor, n);
   });
-  const nights = [...byDay.values()].sort((a, b) => a.start_unix - b.start_unix).slice(-MAX_NIGHTS).map((n) => prepareNight(n, tz));
+  const nights = [...byDay.values()].sort((a, b) => a.start - b.start).slice(-MAX_NIGHTS);
   const slot = ((hourly && hourly.minutes) || 5) * 60;
   const bins = ((hourly && hourly.bins) || []).filter((b) => Number.isFinite(b.median)).map((b) => ({ t: b.unix + slot / 2, v: b.median })).sort((a, b) => a.t - b.t);
-  return { tz, nights, bins };
+  return { tz, nights, bins, sleeps };
+}
+
+// The stage at a moment, from whichever sleep covers it: a night or a nap.
+function stageAny(u) {
+  const s = state.sleeps.find((x) => u >= x.start && u < x.end);
+  return s ? s.stageAt(u) : 'day';
+}
+
+// Sleeps other than the night itself that fall in the 24 hours around it.
+function napsFor(n) {
+  return state.sleeps.filter((x) => x !== n && x.end > n.anchor - 43200 && x.start < n.anchor + 43200 && !state.nights.includes(x));
 }
 
 // ---------- geometry shared by both charts ----------
@@ -110,7 +122,7 @@ function runsFor(n, win) {
   for (let i = 0; i + 1 < pts.length; i++) {
     const p = pts[i], q = pts[i + 1];
     if (q.t - p.t > GAP_S) { cur = null; continue; }
-    const key = n.stageAt((p.t + q.t) / 2);
+    const key = stageAny((p.t + q.t) / 2);
     if (cur && cur.key === key) cur.pts.push(q);
     else { cur = { key, pts: [p, q] }; runs.push(cur); }
   }
@@ -211,7 +223,8 @@ function drawDetail() {
   out += `<line x1="0" x2="${W}" y1="${m.base}" y2="${m.base}" stroke="${css('--rule')}"/>`;
   out += runPaths(runsFor(n, win), m, { fill: 0.22, width: 2.5, opacity: 1 });
   const top = DETAIL.h + 12;
-  n.stageRuns().forEach((r) => {
+  const shown = state.span === 'day' ? [n, ...napsFor(n)] : [n];
+  shown.flatMap((x) => x.stageRuns()).forEach((r) => {
     const x0 = clamp(m.x(r.from), 0, W), x1 = clamp(m.x(r.to), 0, W);
     if (x1 > x0) out += `<rect x="${x0.toFixed(1)}" y="${top + LEVEL[r.s] * 14}" width="${Math.max(0.6, x1 - x0).toFixed(1)}" height="12" fill="${css('--' + r.s)}"/>`;
   });
@@ -230,7 +243,7 @@ function drawCursor() {
   let near = null;
   pointsFor(n, win).forEach((p) => { if (!near || Math.abs(p.t - u) < Math.abs(near.t - u)) near = p; });
   const reading = near && Math.abs(near.t - u) <= 360 ? Math.round(near.v) + ' bpm' : 'no reading';
-  $('readout').innerHTML = `<span>at</span> ${hm(min)} · ${NAME[n.stageAt(u)]} · ${reading}`;
+  $('readout').innerHTML = `<span>at</span> ${hm(min)} · ${NAME[stageAny(u)]} · ${reading}`;
   $('time-range').value = Math.round(state.frac * 100);
 }
 
@@ -249,6 +262,7 @@ function drawText() {
     ['heart rate asleep', n.low == null ? 'no reading' : n.low + '–' + n.high + ' bpm'],
     ['hrv', Number.isFinite(n.hrv) ? Math.round(n.hrv) + ' ms' : 'no reading'],
   ];
+  napsFor(n).forEach((x) => rows.push(['nap', hm((x.start - x.anchor) / 60) + ' → ' + hm((x.end - x.anchor) / 60) + ' · ' + dur(x.asleep) + ' asleep']));
   $('stats').innerHTML = rows.map((r) => `<div><dt>${r[0]}</dt><dd>${esc(r[1])}</dd></div>`).join('');
   $('night-range').max = state.nights.length - 1;
   $('night-range').value = state.sel;
@@ -333,7 +347,7 @@ async function load() {
   const p = prepare(summary, hourly);
   const keep = state.nights[state.sel] && state.nights[state.sel].start;
   const wasLatest = state.sel === state.nights.length - 1; // then follow a newly synced night
-  Object.assign(state, { summary, tz: p.tz, nights: p.nights, bins: p.bins });
+  Object.assign(state, { summary, tz: p.tz, nights: p.nights, bins: p.bins, sleeps: p.sleeps });
   drawHeader();
   if (!p.nights.length) return showEmpty('No nights yet.', 'open_health has no night with sleep stages. Wear the ring overnight, then sync.', '');
   const again = p.nights.findIndex((n) => n.start === keep);
