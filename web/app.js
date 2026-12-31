@@ -9,19 +9,20 @@ const LEVEL = { awake: 0, rem: 1, light: 2, deep: 3 };
 const DOW = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
 const MON = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
 const MAX_NIGHTS = 21;
-const GAP_S = 750; // two readings further apart than this are not joined by a line
+const BRIDGE_S = 6 * 3600; // readings up to this far apart are joined; beyond it the ring was off
 const LIVE_SECONDS = 120;
 const STALE_S = 30 * 60; // older than this when the page opens, and it syncs by itself
 const MIN_NIGHT_S = 3 * 3600; // a shorter sleep is a nap, not a night
 
 const $ = (id) => document.getElementById(id);
-const css = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+const cssSeen = {};
+const css = (name) => cssSeen[name] || (cssSeen[name] = getComputedStyle(document.documentElement).getPropertyValue(name).trim());
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const hm = (min) => { const m = ((Math.round(min) % 1440) + 1440) % 1440; return String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'); };
 const dur = (sec) => { const m = Math.round(sec / 60); return Math.floor(m / 60) + 'h ' + String(m % 60).padStart(2, '0') + 'm'; };
 
-const state = { nights: [], bins: [], tz: 0, summary: null, sel: 0, span: 'night', frac: 0.5, syncedAt: null, syncedHm: '', syncNote: '', autoSynced: false, sleeps: [] };
+const state = { nights: [], series: [], tz: 0, summary: null, sel: 0, pos: 0, span: 'night', frac: 0.5, syncedAt: null, syncedHm: '', syncNote: '', autoSynced: false, sleeps: [] };
 
 // ---------- data ----------
 
@@ -85,7 +86,16 @@ function prepare(summary, hourly) {
   const nights = [...byDay.values()].sort((a, b) => a.start - b.start).slice(-MAX_NIGHTS);
   const slot = ((hourly && hourly.minutes) || 5) * 60;
   const bins = ((hourly && hourly.bins) || []).filter((b) => Number.isFinite(b.median)).map((b) => ({ t: b.unix + slot / 2, v: b.median })).sort((a, b) => a.t - b.t);
-  return { tz, nights, bins, sleeps };
+  // One heart-rate series for everything on the page: each sleep's own readings, plus
+  // the all-day five-minute medians wherever a sleep has none.
+  const own = sleeps.flatMap((x) => x.hr).sort((a, b) => a.t - b.t);
+  const gapTo = (t) => {
+    let lo = 0, hi = own.length;
+    while (lo < hi) { const mid = (lo + hi) >> 1; if (own[mid].t < t) lo = mid + 1; else hi = mid; }
+    return Math.min(lo < own.length ? own[lo].t - t : Infinity, lo ? t - own[lo - 1].t : Infinity);
+  };
+  const series = own.concat(bins.filter((b) => gapTo(b.t) > 200)).sort((a, b) => a.t - b.t);
+  return { tz, nights, series, sleeps };
 }
 
 // The stage at a moment, from whichever sleep covers it: a night or a nap.
@@ -103,31 +113,67 @@ function napsFor(n) {
 
 function windowMin() {
   if (state.span === 'day') return { lo: -720, hi: 720, every: 240 };
+  // wide enough for every night and the naps around it, never more than the full day
   let lo = -120, hi = 540;
-  state.nights.forEach((n) => {
-    lo = Math.min(lo, Math.floor((n.start - n.anchor) / 3600) * 60);
-    hi = Math.max(hi, Math.ceil((n.end - n.anchor) / 3600) * 60);
-  });
-  return { lo, hi, every: 120 };
+  state.nights.forEach((n) => [n, ...napsFor(n)].forEach((x) => {
+    const from = Math.floor((x.start - n.anchor) / 3600) * 60, to = Math.ceil((x.end - n.anchor) / 3600) * 60;
+    // a nap widens the window only as far as noon on either side; a night always fits whole
+    lo = Math.min(lo, x === n ? from : Math.max(from, -720));
+    hi = Math.max(hi, x === n ? to : Math.min(to, 720));
+  }));
+  return { lo, hi, every: hi - lo > 840 ? 180 : 120 };
 }
 
 function pointsFor(n, win) {
-  if (state.span === 'night') return n.hr;
-  const a = n.anchor + win.lo * 60, b = n.anchor + win.hi * 60;
-  return state.bins.filter((p) => p.t >= a && p.t <= b);
+  const a = n.anchor + win.lo * 60, b = n.anchor + win.hi * 60, s = state.series;
+  let i = 0;
+  while (i < s.length && s[i].t < a) i++;
+  let j = i;
+  while (j < s.length && s[j].t <= b) j++;
+  const pts = s.slice(i, j);
+  // carry the line to the edges of the window where there is a reading beyond them
+  const at = (p, q, t) => ({ t, v: p.v + (q.v - p.v) * (t - p.t) / (q.t - p.t), edge: true });
+  if (i > 0 && i < s.length && s[i].t > a && s[i].t - s[i - 1].t <= BRIDGE_S) pts.unshift(at(s[i - 1], s[i], a));
+  if (j > 0 && j < s.length && s[j - 1].t < b && s[j].t - s[j - 1].t <= BRIDGE_S) pts.push(at(s[j - 1], s[j], b));
+  return pts;
 }
 
+// The line is unbroken: readings are joined straight across the stretches the ring
+// did not record, and coloured by the sleep stage at the middle of each piece.
 function runsFor(n, win) {
   const pts = pointsFor(n, win), runs = [];
   let cur = null;
   for (let i = 0; i + 1 < pts.length; i++) {
     const p = pts[i], q = pts[i + 1];
-    if (q.t - p.t > GAP_S) { cur = null; continue; }
+    if (q.t - p.t > BRIDGE_S) { cur = null; continue; }
     const key = stageAny((p.t + q.t) / 2);
     if (cur && cur.key === key) cur.pts.push(q);
     else { cur = { key, pts: [p, q] }; runs.push(cur); }
   }
   return runs;
+}
+
+// The window, the scale and each night's line are worked out once per load or span
+// change, since the table is redrawn on every frame while it moves.
+let geo = null;
+function geometry() {
+  if (!geo) {
+    const win = windowMin();
+    const pts = state.nights.map((n) => pointsFor(n, win)), mins = [];
+    for (let min = win.lo; min <= win.hi; min += MESH_MIN) mins.push(min);
+    // heart rate on a regular grid of times, for the mesh drawn between the nights
+    const grid = state.nights.map((n, i) => mins.map((min) => valueAt(pts[i], n.anchor + min * 60)));
+    geo = { win, sc: scale(win), runs: state.nights.map((n) => runsFor(n, win)), mins, grid };
+  }
+  return geo;
+}
+
+function valueAt(pts, t) {
+  for (let i = 0; i + 1 < pts.length; i++) {
+    const p = pts[i], q = pts[i + 1];
+    if (t >= p.t && t <= q.t) return q.t - p.t > BRIDGE_S ? null : p.v + (q.v - p.v) * (t - p.t) / ((q.t - p.t) || 1);
+  }
+  return null;
 }
 
 function scale(win) {
@@ -159,7 +205,7 @@ function runPaths(runs, m, opts) {
     const x0 = m.x(r.pts[0].t).toFixed(1), x1 = m.x(r.pts[r.pts.length - 1].t).toFixed(1);
     const area = line + 'L' + x1 + ' ' + m.base + 'L' + x0 + ' ' + m.base + 'Z';
     const colour = css('--' + r.key);
-    if (opts.occlude) out += `<path d="${area}" fill="${css('--bg')}"/>`;
+    if (opts.occlude) out += `<path d="${area}" fill="${css('--bg')}" opacity="${opts.occlude}"/>`;
     if (opts.fill) out += `<path d="${area}" fill="${colour}" opacity="${opts.fill}"/>`;
     out += `<path d="${line}" fill="none" stroke="${colour}" stroke-width="${opts.width}" stroke-linejoin="round" stroke-linecap="round" opacity="${opts.opacity}"/>`;
   });
@@ -178,60 +224,119 @@ function timeAxis(win, w, y) {
 
 // ---------- the wavetable ----------
 
+// Nights are slices of one surface seen in perspective. state.pos is where the viewer
+// stands along it: the night there is the front slice at full size, earlier nights
+// recede towards a vanishing point, and later ones have passed behind the viewer.
+const MESH_MIN = 20; // minutes between the mesh lines that run from night to night
+
 function drawTable() {
-  const el = $('table'), N = state.nights.length, W = el.clientWidth;
-  if (!W || !N) return;
-  const win = windowMin(), sc = scale(win);
-  const gutterL = 96, gutterR = 44, rh = 150;
-  const dx = N > 1 ? Math.min(12, 140 / (N - 1)) : 0, step = N > 1 ? Math.min(34, 420 / (N - 1)) : 0;
-  const rw = Math.max(120, W - gutterL - gutterR - dx * (N - 1));
-  const H = rh + step * (N - 1) + 24;
-  let out = '';
-  state.nights.forEach((n, i) => {
-    const sel = i === state.sel, front = i > state.sel;
-    const gx = gutterL + (N - 1 - i) * dx, gy = i * step;
-    const m = mapper(n, win, sc, rw, rh, 8);
-    out += `<text class="pick${sel ? ' on' : ''}" data-i="${i}" x="0" y="${(gy + rh - 6).toFixed(1)}">${esc(n.label)}</text>`;
-    out += `<g transform="translate(${gx.toFixed(1)} ${gy.toFixed(1)})">`;
-    out += `<line x1="0" x2="${rw.toFixed(1)}" y1="${m.base}" y2="${m.base}" stroke="#3d3b36" opacity="${front ? 0.4 : 1}"/>`;
-    out += runPaths(runsFor(n, win), m, { occlude: !front, fill: sel ? 0.28 : 0, width: sel ? 2.5 : 1.5, opacity: sel ? 1 : front ? 0.25 : 0.6 });
-    if (sel) {
-      sc.ticks.forEach((v) => {
-        out += `<line x1="0" x2="${rw.toFixed(1)}" y1="${m.y(v).toFixed(1)}" y2="${m.y(v).toFixed(1)}" stroke="${css('--ink')}" opacity="0.16"/>`;
-        out += `<text class="on" x="${(rw + 8).toFixed(1)}" y="${(m.y(v) + 3).toFixed(1)}">${v}</text>`;
+  const el = $('table'), N = state.nights.length, W = el.clientWidth, H = el.clientHeight;
+  if (!W || !H || !N) return;
+  const { win, sc, runs, mins, grid } = geometry();
+  const gutterL = 88, gutterR = 40, axis = 20;
+  const rw = Math.max(120, W - gutterL - gutterR), vx = gutterL + rw / 2;
+  const frontBase = H - axis - 3, horizon = H * 0.06, rh = frontBase * 0.68;
+  // how fast nights shrink with distance: fewer nights are spread further apart
+  const DEPTH = clamp(1.8 / Math.max(1, N - 1), 0.12, 0.9);
+  // where a point at night-index idx (whole for a night, fractional between two) lands
+  const slice = (idx) => {
+    const d = state.pos - idx, k = 1 / (1 + Math.max(d, -0.9) * DEPTH);
+    const base = horizon + (frontBase - horizon) * k;
+    const xm = (min) => vx + ((min - win.lo) / (win.hi - win.lo) - 0.5) * rw * k;
+    const n = state.nights[idx];
+    return {
+      d, k, base, xm,
+      show: d < 0 ? clamp(1 + d * 1.6, 0, 1) : 1, // a night fades as it passes the viewer
+      near: Math.pow(clamp(k, 0, 1), 1.4), // dimmer with distance
+      x: (t) => xm((t - n.anchor) / 60),
+      y: (v) => base - clamp((v - sc.lo) / (sc.hi - sc.lo), 0, 1) * rh * k,
+    };
+  };
+  const cross = N <= 4 ? 6 : N <= 10 ? 4 : 2; // pieces each gap between nights is cut into
+  const front = Math.round(state.pos), locked = Math.abs(state.pos - front) < 0.02;
+  let out = '', labels = '', lastLabel = -99;
+  for (let i = 0; i < N; i++) { // back to front
+    const m = slice(i);
+    if (m.show <= 0) continue;
+    const n = state.nights[i], sel = i === front, x0 = vx - rw * m.k / 2, x1 = vx + rw * m.k / 2;
+    const fade = m.show * (sel ? 1 : Math.max(0.4, m.near * 0.8));
+    // the mesh between this night and the one before it: lines running from night to
+    // night, and lines across at even steps of the way, each a blend of the two nights
+    if (i > 0 && m.show > 0) {
+      const b = slice(i - 1), g0 = grid[i - 1], g1 = grid[i];
+      const ink = `stroke="${css('--ink')}" fill="none" opacity="${(0.3 * m.show * Math.max(0.45, b.near)).toFixed(2)}"`;
+      let d = '';
+      mins.forEach((min, j) => {
+        if (g0[j] != null && g1[j] != null) d += `M${b.xm(min).toFixed(1)} ${b.y(g0[j]).toFixed(1)}L${m.xm(min).toFixed(1)} ${m.y(g1[j]).toFixed(1)}`;
       });
-      out += `<text x="${(rw + 8).toFixed(1)}" y="${(m.y(sc.hi) + 3).toFixed(1)}">bpm</text>`;
+      for (let c = 1; c < cross; c++) {
+        const f = c / cross, mid = slice(i - 1 + f);
+        let pen = false;
+        mins.forEach((min, j) => {
+          if (g0[j] == null || g1[j] == null) { pen = false; return; }
+          d += (pen ? 'L' : 'M') + mid.xm(min).toFixed(1) + ' ' + mid.y(g0[j] + (g1[j] - g0[j]) * f).toFixed(1);
+          pen = true;
+        });
+      }
+      if (d) out += `<path d="${d}" ${ink}/>`;
     }
-    out += '</g>';
-  });
-  out += `<g transform="translate(${gutterL} 0)">${timeAxis(win, rw, H - 4)}</g>`;
+    out += `<line x1="${x0.toFixed(1)}" x2="${x1.toFixed(1)}" y1="${m.base.toFixed(1)}" y2="${m.base.toFixed(1)}" stroke="#3d3b36" opacity="${m.show.toFixed(2)}"/>`;
+    out += runPaths(runs[i], m, { occlude: 0.5 * m.show, fill: sel ? 0.14 * m.show : 0, width: sel ? 2.5 : Math.max(1, 1.8 * m.k), opacity: fade.toFixed(2) });
+    if (m.d >= -0.5 && (sel || Math.abs(m.base - lastLabel) >= 12)) {
+      labels += `<text class="pick${sel ? ' on' : ''}" data-i="${i}" text-anchor="end" x="${(x0 - 10).toFixed(1)}" y="${(m.base - 2).toFixed(1)}" opacity="${m.show.toFixed(2)}">${esc(n.label)}</text>`;
+      lastLabel = m.base;
+    }
+    if (sel && locked) {
+      const sparse = sc.ticks.length > 1 && m.y(sc.ticks[0]) - m.y(sc.ticks[1]) < 14;
+      sc.ticks.forEach((v, j) => {
+        out += `<line x1="${x0.toFixed(1)}" x2="${x1.toFixed(1)}" y1="${m.y(v).toFixed(1)}" y2="${m.y(v).toFixed(1)}" stroke="${css('--ink')}" opacity="0.16"/>`;
+        if (!sparse || j % 2 === 0) out += `<text class="on" x="${(x1 + 8).toFixed(1)}" y="${(m.y(v) + 3).toFixed(1)}">${v}</text>`;
+      });
+      out += `<text x="${(x1 + 8).toFixed(1)}" y="${(m.y(sc.hi) + 3).toFixed(1)}">bpm</text>`;
+    }
+  }
+  out += labels + `<g transform="translate(${gutterL} 0)">${timeAxis(win, rw, H - 4)}</g>`;
   el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" height="${H}" role="img" aria-label="Heart rate through ${N} nights, coloured by sleep stage">${out}</svg>`;
+}
+
+// Glide to the chosen night and stop on it.
+let gliding = 0;
+function glide() {
+  cancelAnimationFrame(gliding);
+  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const tick = () => {
+    const gap = state.sel - state.pos;
+    if (still || Math.abs(gap) < 0.004) { state.pos = state.sel; drawTable(); return; }
+    state.pos += gap * 0.22;
+    drawTable();
+    gliding = requestAnimationFrame(tick);
+  };
+  tick();
 }
 
 // ---------- the selected night ----------
 
-const DETAIL = { h: 220, hyp: 56 };
-
 function drawDetail() {
-  const el = $('detail'), n = state.nights[state.sel], W = el.clientWidth;
-  if (!W || !n) return;
-  const win = windowMin(), sc = scale(win), m = mapper(n, win, sc, W, DETAIL.h, 10);
+  const el = $('detail'), n = state.nights[state.sel], W = el.clientWidth, H = el.clientHeight;
+  if (!W || !H || !n) return;
+  const row = 10, hyp = 4 * row, h = H - 18 - hyp - 6;
+  const { win, sc, runs } = geometry(), m = mapper(n, win, sc, W, h, 12);
   let out = '';
-  sc.ticks.forEach((v) => {
+  // label every other line when the chart is too short to fit them all
+  const sparse = sc.ticks.length > 1 && m.y(sc.ticks[0]) - m.y(sc.ticks[1]) < 22;
+  sc.ticks.forEach((v, i) => {
     out += `<line x1="0" x2="${W}" y1="${m.y(v).toFixed(1)}" y2="${m.y(v).toFixed(1)}" stroke="${css('--grid')}"/>`;
-    out += `<text x="0" y="${(m.y(v) - 5).toFixed(1)}">${v} bpm</text>`;
+    if (!sparse || i % 2 === 0) out += `<text x="0" y="${(m.y(v) - 4).toFixed(1)}">${v} bpm</text>`;
   });
   out += `<line x1="0" x2="${W}" y1="${m.base}" y2="${m.base}" stroke="${css('--rule')}"/>`;
-  out += runPaths(runsFor(n, win), m, { fill: 0.22, width: 2.5, opacity: 1 });
-  const top = DETAIL.h + 12;
-  const shown = state.span === 'day' ? [n, ...napsFor(n)] : [n];
-  shown.flatMap((x) => x.stageRuns()).forEach((r) => {
+  out += runPaths(runs[state.sel], m, { fill: 0.12, width: 2, opacity: 1 });
+  const top = h + 6;
+  [n, ...napsFor(n)].flatMap((x) => x.stageRuns()).forEach((r) => {
     const x0 = clamp(m.x(r.from), 0, W), x1 = clamp(m.x(r.to), 0, W);
-    if (x1 > x0) out += `<rect x="${x0.toFixed(1)}" y="${top + LEVEL[r.s] * 14}" width="${Math.max(0.6, x1 - x0).toFixed(1)}" height="12" fill="${css('--' + r.s)}"/>`;
+    if (x1 > x0) out += `<rect x="${x0.toFixed(1)}" y="${top + LEVEL[r.s] * row}" width="${Math.max(0.6, x1 - x0).toFixed(1)}" height="${row - 2}" fill="${css('--' + r.s)}"/>`;
   });
-  const H = top + DETAIL.hyp + 22;
   out += timeAxis(win, W, H - 4);
-  out += `<line id="cursor" x1="0" x2="0" y1="0" y2="${top + DETAIL.hyp}" stroke="${css('--ink')}"/>`;
+  out += `<line id="cursor" x1="0" x2="0" y1="0" y2="${top + hyp}" stroke="${css('--ink')}"/>`;
   el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" height="${H}" role="img" aria-label="Heart rate and sleep stages for the night of ${esc(n.label)}">${out}</svg>`;
   drawCursor();
 }
@@ -242,7 +347,7 @@ function drawCursor() {
   const win = windowMin(), min = win.lo + state.frac * (win.hi - win.lo), u = n.anchor + min * 60;
   line.setAttribute('x1', state.frac * W); line.setAttribute('x2', state.frac * W);
   let near = null;
-  pointsFor(n, win).forEach((p) => { if (!near || Math.abs(p.t - u) < Math.abs(near.t - u)) near = p; });
+  pointsFor(n, win).forEach((p) => { if (p.edge) return; if (!near || Math.abs(p.t - u) < Math.abs(near.t - u)) near = p; });
   const reading = near && Math.abs(near.t - u) <= 360 ? Math.round(near.v) + ' bpm' : 'no reading';
   $('readout').innerHTML = `<span>at</span> ${hm(min)} · ${NAME[stageAny(u)]} · ${reading}`;
   $('time-range').value = Math.round(state.frac * 100);
@@ -272,7 +377,7 @@ function drawText() {
   $('prev').disabled = state.sel === 0;
   $('next').disabled = state.sel === state.nights.length - 1;
   const N = state.nights.length;
-  $('table-note').textContent = (N === 1 ? 'One night so far. ' : N + ' nights. ') + 'Scroll over the wave, or use the arrow keys, to move through them.';
+  $('table-note').textContent = (N === 1 ? 'one night so far' : N + ' nights') + ' · scroll or arrow keys';
   bars('trend-rhr', 'trend-rhr-note', (x) => x.rhr, 'bpm');
   bars('trend-hrv', 'trend-hrv-note', (x) => x.hrv, 'ms');
 }
@@ -285,16 +390,19 @@ function bars(id, noteId, get, unit) {
     return `<i class="${i === state.sel ? 'on' : ''}" style="height:${h.toFixed(0)}%"></i>`;
   }).join('');
   const v = vals[state.sel];
-  $(noteId).textContent = Number.isFinite(v) ? 'This night: ' + Math.round(v) + ' ' + unit + '. The white bar is the night you have open.' : 'No reading for this night.';
+  $(noteId).textContent = Number.isFinite(v) ? 'This night: ' + Math.round(v) + ' ' + unit + '.' : 'No reading for this night.';
 }
 
 function drawAll() { if (!state.nights.length) return; drawText(); drawTable(); drawDetail(); }
 
+// Choose a night: the figures change at once, the surface glides to it.
+function choose(i) { state.sel = i; drawText(); drawDetail(); }
+
 function pick(i) {
   const to = clamp(i, 0, state.nights.length - 1);
   if (to === state.sel) return;
-  state.sel = to;
-  drawAll();
+  choose(to);
+  glide();
 }
 
 // ---------- header, today ----------
@@ -350,11 +458,13 @@ async function load() {
   const p = prepare(summary, hourly);
   const keep = state.nights[state.sel] && state.nights[state.sel].start;
   const wasLatest = state.sel === state.nights.length - 1; // then follow a newly synced night
-  Object.assign(state, { summary, tz: p.tz, nights: p.nights, bins: p.bins, sleeps: p.sleeps });
+  geo = null;
+  Object.assign(state, { summary, tz: p.tz, nights: p.nights, series: p.series, sleeps: p.sleeps });
   drawHeader();
   if (!p.nights.length) return showEmpty('No nights yet.', 'open_health has no night with sleep stages. Wear the ring overnight, then sync.', '');
   const again = p.nights.findIndex((n) => n.start === keep);
   state.sel = again >= 0 && !wasLatest ? again : p.nights.length - 1;
+  state.pos = state.sel;
   $('empty').hidden = true; $('app').hidden = false;
   drawAll();
 }
@@ -392,7 +502,7 @@ function heartStop(msg) {
   heart.abort = null;
   $('heart-on').hidden = true; $('heart-off').hidden = false;
   $('pulse').classList.remove('beating');
-  $('heart-msg').textContent = msg || '';
+  $('heart-msg').textContent = msg || 'Reads your pulse from the ring for two minutes, then stops by itself.';
 }
 
 async function heartStart() {
@@ -437,13 +547,20 @@ async function heartStart() {
 
 function wire() {
   const table = $('table');
-  let acc = 0;
+  // Scrolling moves along the surface freely; when it stops, the view locks onto the
+  // nearest night.
+  let lock = 0;
   table.addEventListener('wheel', (e) => {
-    const to = state.sel + (e.deltaY > 0 ? 1 : -1);
-    if (to < 0 || to > state.nights.length - 1) { acc = 0; return; } // at either end, let the page scroll
+    const max = state.nights.length - 1, to = clamp(state.pos + e.deltaY * 0.004, 0, max);
+    if (to === state.pos) return; // at either end, let the page scroll
     e.preventDefault();
-    acc += e.deltaY;
-    if (Math.abs(acc) >= 40) { acc = 0; pick(to); }
+    cancelAnimationFrame(gliding);
+    state.pos = to;
+    const near = Math.round(to);
+    if (near !== state.sel) choose(near);
+    drawTable();
+    clearTimeout(lock);
+    lock = setTimeout(glide, 140);
   }, { passive: false });
   table.addEventListener('keydown', (e) => {
     const d = { ArrowUp: -1, ArrowLeft: -1, ArrowDown: 1, ArrowRight: 1 }[e.key];
@@ -461,6 +578,7 @@ function wire() {
   });
   document.querySelectorAll('[data-span]').forEach((b) => b.addEventListener('click', () => {
     state.span = b.dataset.span;
+    geo = null;
     document.querySelectorAll('[data-span]').forEach((o) => o.setAttribute('aria-pressed', String(o === b)));
     drawAll();
   }));
@@ -468,7 +586,8 @@ function wire() {
   $('retry').addEventListener('click', start);
   $('heart-start').addEventListener('click', heartStart);
   $('heart-stop').addEventListener('click', () => heartStop(''));
-  new ResizeObserver(() => { if (!$('app').hidden) { drawTable(); drawDetail(); } }).observe($('table'));
+  const ro = new ResizeObserver(() => { if (!$('app').hidden) { drawTable(); drawDetail(); } });
+  ro.observe($('table')); ro.observe($('detail'));
 }
 
 wire();
