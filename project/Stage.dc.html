@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Direction C: Stage</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&family=Spectral:ital,wght@0,400;0,500;1,400&display=swap">
+<style>
+body{margin:0}
+a{color:#f2f0e8}a:hover{color:#ff5a36}
+@keyframes beat{0%{transform:scale(1)}10%{transform:scale(1.16)}22%{transform:scale(1)}34%{transform:scale(1.07)}48%{transform:scale(1)}100%{transform:scale(1)}}
+@keyframes ring{0%{transform:scale(1);opacity:.55}70%{transform:scale(1.9);opacity:0}100%{transform:scale(1.9);opacity:0}}
+.beat{animation:beat var(--d) ease-out infinite}
+.beat-ring{animation:ring var(--d) ease-out infinite}
+@media (prefers-reduced-motion: reduce){.beat,.beat-ring{animation:none}}
+</style>
+</helmet>
+<div style="min-height: 900px; background: #0e0e0d; color: #f2f0e8; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; display: flex; flex-direction: column">
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 14px; padding: 0 20px; min-height: 47px; border-bottom: 1px solid #2c2b28">
+<div style="display: flex; align-items: center; gap: 8px; font-size: 10px; letter-spacing: 0.18em; text-transform: uppercase"><span style="width: 6px; height: 6px; border-radius: 50%; background: #ff5a36"></span>{{liveLabel}} · heart</div>
+<div style="margin-left: auto; font-size: 10px; letter-spacing: 0.18em; text-transform: uppercase; color: #a3a198">gen 3 · battery 74%</div>
+</div>
+<div id="heart" style="flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 30px; padding: 56px 24px 44px">
+<div style="position: relative; width: 240px; height: 240px; --d: {{beatDur}}">
+<div class="{{beatClass}}-ring" aria-hidden="true" style="position: absolute; inset: 40px; border-radius: 50%; border: 1px solid #ff5a36"></div>
+<div class="{{beatClass}}" aria-hidden="true" style="position: absolute; inset: 40px; border-radius: 50%; border: 1px solid #f2f0e8; display: flex; align-items: center; justify-content: center">
+<div style="width: 12px; height: 12px; border-radius: 50%; background: #ff5a36"></div>
+</div>
+</div>
+<h1 style="margin: 0; font-size: 120px; font-weight: 500; letter-spacing: -0.05em; line-height: 0.9">{{bpm}}</h1>
+<div style="font-size: 11px; letter-spacing: 0.18em; text-transform: uppercase; color: #a3a198">beats per minute · {{ibi}} ms</div>
+<button onClick="{{ toggle }}" style="font-family: inherit; font-size: 11px; letter-spacing: 0.06em; padding: 14px 20px; min-height: 44px; background: transparent; color: #f2f0e8; border: 1px solid #f2f0e8; cursor: pointer">{{toggleLabel}}</button>
+</div>
+<div id="sleep" style="border-top: 1px solid #2c2b28; padding: 28px 32px 22px; display: flex; flex-wrap: wrap; gap: 36px; align-items: flex-end">
+<div style="flex: 0 1 220px; display: flex; flex-direction: column; gap: 10px">
+<div style="font-size: 10px; letter-spacing: 0.18em; text-transform: uppercase; color: #a3a198">last night</div>
+<div style="font-size: 44px; font-weight: 500; letter-spacing: -0.03em; line-height: 1">7h 18m</div>
+<div style="color: #a3a198">23:48 → 07:06</div>
+</div>
+<div style="flex: 999 1 420px; min-width: 0; display: flex; flex-direction: column; gap: 10px">
+<div style="display: flex; height: 92px; align-items: flex-start; gap: 1px">
+<sc-for list="{{ segs }}" as="s" hint-placeholder-count="12">
+<div style="flex-grow: {{ s.grow }}; flex-basis: 0; height: 22px; margin-top: {{ s.top }}; background: {{ s.bg }}"></div>
+</sc-for>
+</div>
+<div style="display: flex; justify-content: space-between; font-size: 10px; color: #a3a198; letter-spacing: 0.06em"><span>23:48</span><span>01:00</span><span>03:00</span><span>05:00</span><span>07:06</span></div>
+</div>
+<div style="flex: 0 1 220px; display: flex; flex-direction: column">
+<div style="display: flex; justify-content: space-between; padding: 9px 0; border-bottom: 1px solid #2c2b28"><span style="color: #a3a198">deep</span><span>1h 38m</span></div>
+<div style="display: flex; justify-content: space-between; padding: 9px 0; border-bottom: 1px solid #2c2b28"><span style="color: #a3a198">rem</span><span>1h 56m</span></div>
+<div style="display: flex; justify-content: space-between; padding: 9px 0"><span style="color: #a3a198">lowest hr</span><span>47 bpm</span></div>
+</div>
+</div>
+<div style="display: flex; flex-wrap: wrap; gap: 18px; padding: 10px 20px; border-top: 1px solid #2c2b28; font-size: 10.5px; color: #a3a198"><div style="display: flex; flex-wrap: wrap; gap: 18px; font-size: 11px; color: #a3a198"><div style="display: flex; align-items: center; gap: 7px"><span style="width: 10px; height: 10px; background: #f2f0e8; border: 1px solid #a3a198"></span>Awake</div><div style="display: flex; align-items: center; gap: 7px"><span style="width: 10px; height: 10px; background: #ff5a36; border: 1px solid #a3a198"></span>REM</div><div style="display: flex; align-items: center; gap: 7px"><span style="width: 10px; height: 10px; background: #8f8d85; border: 1px solid #a3a198"></span>Light</div><div style="display: flex; align-items: center; gap: 7px"><span style="width: 10px; height: 10px; background: #63615a; border: 1px solid #a3a198"></span>Deep</div></div><span style="margin-left: auto">sample data</span></div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"bpm":{"editor":"range","default":62,"min":40,"max":140,"step":1,"unit":"bpm"},"$preview":{"width":1280,"height":900}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { live: true }; }
+  renderVals() {
+    const bpm = this.props.bpm ?? 62;
+    const live = this.state.live;
+    const C = {"a": "#f2f0e8", "r": "#ff5a36", "l": "#8f8d85", "d": "#63615a"};
+    const night = [['a',6],['l',22],['d',48],['l',30],['r',18],['l',34],['d',36],['l',26],['r',28],['a',4],['l',40],['r',34],['l',30],['d',14],['l',28],['r',36],['a',4]];
+    const lvl = { a: 0, r: 1, l: 2, d: 3 };
+    const segs = night.map(([s, m]) => ({ grow: m, top: (lvl[s] * 23) + 'px', bg: C[s] }));
+    return {
+      bpm: bpm,
+      ibi: Math.round(60000 / bpm),
+      segs: segs,
+      live: live,
+      idle: !live,
+      beatClass: live ? 'beat' : '',
+      beatDur: (60 / bpm).toFixed(2) + 's',
+      liveLabel: live ? 'live' : 'paused',
+      toggleLabel: live ? 'Pause' : 'Go live',
+      toggle: () => this.setState({ live: !live }),
+    };
+  }
+}
+</script>
+</body>
+</html>
