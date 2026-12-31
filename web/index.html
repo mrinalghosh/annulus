@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>annulus</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&family=Spectral:ital,wght@0,400;0,500;1,400&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="bar">
+  <div class="brand">annulus <span>/ nights</span></div>
+  <div class="bar-right">
+    <span id="device" class="eyebrow"></span>
+    <span id="synced" class="eyebrow"></span>
+    <button id="sync" class="btn quiet" type="button">Sync now</button>
+  </div>
+</header>
+
+<main id="app" hidden>
+  <section class="hero">
+    <div class="hero-text">
+      <div class="eyebrow" id="night-date"></div>
+      <h1 id="night-asleep"></h1>
+      <p class="lede" id="night-line"></p>
+      <div class="dim" id="night-bed"></div>
+    </div>
+    <div class="hero-table">
+      <div class="span-switch" role="group" aria-label="Time span">
+        <button class="btn quiet" type="button" data-span="night" aria-pressed="true">Night</button>
+        <button class="btn quiet" type="button" data-span="day" aria-pressed="false">24 hours</button>
+      </div>
+      <div id="table" class="table" tabindex="0" role="group" aria-label="Nights. Scroll or use the arrow keys to move between them."></div>
+      <div class="scrub">
+        <button id="prev" class="btn quiet" type="button" aria-label="Earlier night">←</button>
+        <input id="night-range" type="range" min="0" max="0" step="1" value="0" aria-label="Scrub through the nights">
+        <button id="next" class="btn quiet" type="button" aria-label="Later night">→</button>
+      </div>
+      <div class="dim" id="table-note"></div>
+    </div>
+  </section>
+
+  <section>
+    <div class="eyebrow">this night, minute by minute</div>
+    <div id="detail" class="detail"></div>
+    <div class="scrub">
+      <input id="time-range" type="range" min="0" max="100" step="1" value="50" aria-label="Scrub through this night">
+      <div id="readout" class="readout"></div>
+    </div>
+    <dl id="stats" class="stats"></dl>
+  </section>
+
+  <section class="pair">
+    <div class="card">
+      <div class="eyebrow">live heart</div>
+      <div id="heart-off">
+        <div class="serif">Off.</div>
+        <p class="dim">Starting it connects to the ring and reads your pulse for two minutes, then stops by itself.</p>
+        <button id="heart-start" class="btn" type="button">Start live heart</button>
+        <p class="dim" id="heart-msg" role="status"></p>
+      </div>
+      <div id="heart-on" hidden>
+        <div class="pulse" id="pulse" aria-hidden="true"><div class="pulse-ring"></div><div class="pulse-core"><i></i></div></div>
+        <div class="heart-read">
+          <div class="bpm" id="bpm">··</div>
+          <div class="eyebrow" id="heart-sub">connecting</div>
+          <button id="heart-stop" class="btn quiet" type="button">Stop</button>
+        </div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="eyebrow">today so far</div>
+      <div class="serif" id="steps"></div>
+      <p class="dim" id="steps-note"></p>
+    </div>
+  </section>
+
+  <section class="pair">
+    <div class="card">
+      <div class="eyebrow">resting heart rate · by night</div>
+      <div class="bars" id="trend-rhr" aria-hidden="true"></div>
+      <p class="dim" id="trend-rhr-note"></p>
+    </div>
+    <div class="card">
+      <div class="eyebrow">hrv · by night</div>
+      <div class="bars" id="trend-hrv" aria-hidden="true"></div>
+      <p class="dim" id="trend-hrv-note"></p>
+    </div>
+  </section>
+</main>
+
+<section id="empty" class="empty" hidden>
+  <div class="serif" id="empty-title"></div>
+  <p class="dim" id="empty-text"></p>
+  <pre id="empty-cmd"></pre>
+  <button id="retry" class="btn" type="button">Try again</button>
+</section>
+
+<footer class="legend">
+  <span><i style="background: var(--awake)"></i>Awake</span>
+  <span><i style="background: var(--rem)"></i>REM</span>
+  <span><i style="background: var(--light)"></i>Light</span>
+  <span><i style="background: var(--deep)"></i>Deep</span>
+  <span><i style="background: var(--day)"></i>Daytime</span>
+  <span>line height is heart rate; colour is sleep stage</span>
+</footer>
+<script src="app.js"></script>
+</body>
+</html>
