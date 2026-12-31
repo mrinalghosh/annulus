@@ -60,6 +60,7 @@ function prepareNight(n, tz) {
     low: vals.length ? Math.round(Math.min(...vals)) : null,
     high: vals.length ? Math.round(Math.max(...vals)) : null,
     rhr: n.rhr, hrv: n.hrv_ms,
+    estimated: n.staging_source === 'signals',
     stageAt(u) { const i = Math.floor((u - t0) / epoch); return i >= 0 && i < codes.length ? (STAGE[codes[i]] || 'day') : 'day'; },
     stageRuns() {
       const runs = [];
@@ -263,6 +264,8 @@ function drawText() {
     ['hrv', Number.isFinite(n.hrv) ? Math.round(n.hrv) + ' ms' : 'no reading'],
   ];
   napsFor(n).forEach((x) => rows.push(['nap', hm((x.start - x.anchor) / 60) + ' → ' + hm((x.end - x.anchor) / 60) + ' · ' + dur(x.asleep) + ' asleep']));
+  // open_health says when stages come from its own estimate instead of Oura's model
+  $('stage-note').hidden = !(n.estimated || napsFor(n).some((x) => x.estimated));
   $('stats').innerHTML = rows.map((r) => `<div><dt>${r[0]}</dt><dd>${esc(r[1])}</dd></div>`).join('');
   $('night-range').max = state.nights.length - 1;
   $('night-range').value = state.sel;
