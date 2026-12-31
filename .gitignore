@@ -1,0 +1,8 @@
+*.key
+*.hex
+*.db
+*.db-shm
+*.db-wal
+summary.json
+.DS_Store
+__pycache__/
