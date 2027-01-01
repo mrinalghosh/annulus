@@ -14,8 +14,8 @@ Start the open_health dashboard (port 8090 by default), then:
     python3 serve.py
 
 and open http://127.0.0.1:8091. `serve.py` needs only Python 3. It serves `web/` and
-passes four requests through to open_health: the summary, the heart-rate slots, sync and
-the live heart reading. Nothing else is forwarded, and it listens on this computer only.
+passes five requests through to open_health: the summary, the heart-rate slots, sync,
+sync with progress, and the live heart reading. Nothing else is forwarded, and it listens on this computer only.
 
 - The nights form a surface seen in perspective: the night you are on is the front
   line, earlier nights recede behind it, and a mesh joins them. Scroll over it, or use
@@ -33,6 +33,10 @@ the live heart reading. Nothing else is forwarded, and it listens on this comput
   views colour them by sleep stage and the night's figures list them.
 - Everything fits on one screen with no scrolling when the window is at least 1000 by
   620 pixels. In a smaller window the page stacks and scrolls.
+- While a sync runs, the header shows how it is going: finding the ring and which
+  attempt, then the events read and how much is still on the ring, with a bar under the
+  header. This needs an open_health that has `POST /api/sync-stream`; with one that does
+  not, the header shows only that a sync is running and for how long.
 - The live heart is off until started, and stops after two minutes.
 - Nothing syncs in the background. If the data is more than half an hour old when the
   page opens, it reads the ring straight away, and the header always shows when the ring
