@@ -461,7 +461,8 @@ function drawSynced() {
     const ago = h < 1 / 60 ? 'just now' : (h < 1 ? Math.round(h * 60) + ' min' : h < 48 ? Math.round(h) + ' h' : Math.round(h / 24) + ' days') + ' ago';
     text = 'last synced ' + ago + (h < 24 && state.syncedHm ? ' · ' + state.syncedHm : '');
   }
-  $('synced').textContent = (state.syncNote ? state.syncNote + ' · ' : '') + text;
+  // while a sync runs the header shows only how it is going
+  $('synced').textContent = syncing.on ? state.syncNote : (state.syncNote ? state.syncNote + ' · ' : '') + text;
 }
 
 // ---------- loading ----------
@@ -502,17 +503,85 @@ async function start() {
 
 // ---------- sync and live heart ----------
 
+// A sync reports how it is going when open_health can stream it: which attempt is
+// looking for the ring, then the events read and how much is still on the ring.
+const syncing = { on: false, started: 0, stage: '', attempt: 1, of: 1, events: null, left: null, most: 0, reason: '', timer: 0 };
+
+function drawSyncing() {
+  const secs = Math.floor((Date.now() - syncing.started) / 1000), clock = Math.floor(secs / 60) + ':' + String(secs % 60).padStart(2, '0');
+  const again = syncing.attempt > 1 ? ' · attempt ' + syncing.attempt + ' of ' + syncing.of : '';
+  let text = 'finding the ring' + again, part = null;
+  if (syncing.stage === 'retrying') text = 'trying again' + (syncing.reason ? ' · ' + syncing.reason : '');
+  else if (syncing.stage === 'reading' && syncing.events == null) text = 'connected · reading the ring';
+  else if (syncing.stage === 'reading') {
+    text = 'reading · ' + syncing.events.toLocaleString('en-US') + ' events · ' + syncing.left.toFixed(1) + ' KB left on the ring';
+    part = syncing.most > 0 ? clamp(1 - syncing.left / syncing.most, 0, 1) : null;
+  } else if (syncing.stage === 'plain') text = 'reading the ring';
+  state.syncNote = text + ' · ' + clock;
+  const bar = $('sync-bar');
+  bar.hidden = false;
+  bar.classList.toggle('seeking', part == null); // no measure yet: a bar that sweeps
+  bar.firstElementChild.style.width = part == null ? '' : (part * 100).toFixed(0) + '%';
+  if (part == null) bar.removeAttribute('aria-valuenow'); else bar.setAttribute('aria-valuenow', Math.round(part * 100));
+  drawSynced();
+}
+
+function syncRecord(j) {
+  if (j.stage === 'connecting') Object.assign(syncing, { stage: 'connecting', attempt: j.attempt || 1, of: j.of || 1, events: null, left: null, most: 0 });
+  else if (j.stage === 'retrying') Object.assign(syncing, { stage: 'retrying', reason: j.reason || '' });
+  else if (j.stage === 'reading') {
+    syncing.stage = 'reading';
+    if (Number.isFinite(j.events) && Number.isFinite(j.kb_left)) {
+      syncing.events = j.events; syncing.left = j.kb_left;
+      syncing.most = Math.max(syncing.most, j.kb_left); // the first report stands for the whole
+    }
+  }
+  drawSyncing();
+}
+
 async function sync() {
   const b = $('sync');
   if (b.disabled) return;
   b.disabled = true; b.textContent = 'Syncing…';
-  state.syncNote = 'reading the ring'; drawSynced();
+  Object.assign(syncing, { on: true, started: Date.now(), stage: 'connecting', attempt: 1, of: 1, events: null, left: null, most: 0, reason: '' });
+  syncing.timer = setInterval(drawSyncing, 1000);
+  drawSyncing();
   let note = '';
+  const post = (path) => fetch(path, { method: 'POST', headers: { 'X-Annulus': '1' } });
   try {
-    const j = await (await fetch('/api/sync', { method: 'POST', headers: { 'X-Annulus': '1' } })).json();
-    if (!j.ok) note = 'sync failed: ' + (j.message || j.error || 'no reason given');
+    const r = await post('/api/sync-stream');
+    if (r.status === 404) {
+      // an open_health without the streaming sync: wait for the one answer it gives
+      syncing.stage = 'plain'; drawSyncing();
+      const j = await (await post('/api/sync')).json();
+      if (!j.ok) note = 'sync failed: ' + (j.message || j.error || 'no reason given');
+    } else if (!r.ok) {
+      note = 'sync failed: open_health answered ' + r.status;
+    } else {
+      const reader = r.body.getReader(), dec = new TextDecoder();
+      let buf = '', ended = false;
+      for (;;) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        buf += dec.decode(value, { stream: true });
+        const lines = buf.split('\n'); buf = lines.pop();
+        for (const line of lines) {
+          if (!line.trim()) continue;
+          let j; try { j = JSON.parse(line); } catch (e) { continue; }
+          if (j.done || j.ok === false) { // the last line, or "the ring is busy"
+            ended = true;
+            if (!j.ok) note = 'sync failed: ' + (j.message || j.error || 'no reason given');
+          } else syncRecord(j);
+        }
+      }
+      if (!ended) note = 'sync failed: open_health stopped answering';
+    }
   } catch (e) { note = 'sync failed: open_health is not answering'; }
-  state.syncNote = note;
+  clearInterval(syncing.timer);
+  syncing.on = false;
+  $('sync-bar').hidden = true;
+  note = note.replace('sync failed: Error: ', 'sync failed: ');
+  state.syncNote = note || (syncing.events ? syncing.events.toLocaleString('en-US') + ' events read' : '');
   await load();
   drawSynced();
   b.disabled = false; b.textContent = 'Sync now';

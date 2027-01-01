@@ -20,7 +20,12 @@ body { margin: 0; background: var(--bg); color: var(--ink); font: 12px/1.5 var(-
 .dim { color: var(--dim); margin: 0; }
 .serif { font-family: var(--serif); font-size: 26px; line-height: 1.2; }
 
-.bar { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; padding: 0 24px; min-height: 48px; border-bottom: 1px solid var(--rule); }
+.bar { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 14px; padding: 0 24px; min-height: 48px; border-bottom: 1px solid var(--rule); }
+.sync-bar { position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; overflow: hidden; }
+.sync-bar i { display: block; height: 100%; width: 0; background: var(--rem); transition: width .4s ease-out; }
+.sync-bar.seeking i { width: 22%; animation: seek 1.4s ease-in-out infinite alternate; }
+@keyframes seek { from { transform: translateX(0); } to { transform: translateX(355%); } }
+@media (prefers-reduced-motion: reduce) { .sync-bar.seeking i { animation: none; } .sync-bar i { transition: none; } }
 .brand { font-weight: 700; }
 .brand span { font-weight: 400; color: var(--dim); }
 .bar-right { margin-left: auto; display: flex; flex-wrap: wrap; align-items: center; gap: 16px; }
