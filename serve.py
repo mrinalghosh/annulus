@@ -19,10 +19,11 @@ ALLOWED = {
     ("GET", "/api/summary"),
     ("GET", "/api/hourly-hr"),
     ("POST", "/api/sync"),
+    ("POST", "/api/sync-stream"),
     ("POST", "/api/live-hr"),
 }
 # Requests that are answered line by line while the ring is connected.
-STREAMED = {"/api/live-hr"}
+STREAMED = {"/api/live-hr", "/api/sync-stream"}
 
 
 class Handler(BaseHTTPRequestHandler):
