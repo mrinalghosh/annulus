@@ -462,7 +462,9 @@ function drawSynced() {
     text = 'last synced ' + ago + (h < 24 && state.syncedHm ? ' · ' + state.syncedHm : '');
   }
   // while a sync runs the header shows only how it is going
-  $('synced').textContent = syncing.on ? state.syncNote : (state.syncNote ? state.syncNote + ' · ' : '') + text;
+  const line = syncing.on ? state.syncNote : (state.syncNote ? state.syncNote + ' · ' : '') + text;
+  $('synced').textContent = line;
+  $('synced').title = line; // a long failure reason is cut short in the header
 }
 
 // ---------- loading ----------
@@ -515,7 +517,8 @@ function drawSyncing() {
   else if (syncing.stage === 'reading' && syncing.events == null) text = 'connected · reading the ring';
   else if (syncing.stage === 'reading') {
     text = 'reading · ' + syncing.events.toLocaleString('en-US') + ' events · ' + syncing.left.toFixed(1) + ' KB left on the ring';
-    part = syncing.most > 0 ? clamp(1 - syncing.left / syncing.most, 0, 1) : null;
+    // nothing left is complete, even when the first report already said so
+    part = syncing.left <= 0 ? 1 : syncing.most > 0 ? clamp(1 - syncing.left / syncing.most, 0, 1) : null;
   } else if (syncing.stage === 'plain') text = 'reading the ring';
   state.syncNote = text + ' · ' + clock;
   const bar = $('sync-bar');
