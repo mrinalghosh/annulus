@@ -112,7 +112,16 @@ function napsFor(n) {
 // ---------- geometry shared by both charts ----------
 
 function windowMin() {
-  if (state.span === 'day') return { lo: -720, hi: 720, every: 240 };
+  if (state.span === 'day') {
+    // noon to noon, stretched where a night starts before or ends after it, so that
+    // every night is shown whole
+    let lo = -720, hi = 720;
+    state.nights.forEach((n) => {
+      lo = Math.min(lo, Math.floor((n.start - n.anchor) / 3600) * 60);
+      hi = Math.max(hi, Math.ceil((n.end - n.anchor) / 3600) * 60);
+    });
+    return { lo, hi, every: 240 };
+  }
   // wide enough for every night and the naps around it, never more than the full day
   let lo = -120, hi = 540;
   state.nights.forEach((n) => [n, ...napsFor(n)].forEach((x) => {

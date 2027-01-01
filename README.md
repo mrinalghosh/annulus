@@ -24,7 +24,8 @@ the live heart reading. Nothing else is forwarded, and it listens on this comput
   time: the earlier night's stage colour bleeds into the later night's. Where one of them
   was awake for the day, the colour fades out.
 - Night shows the hours around sleep, widened to take in that day's naps. 24 hours shows
-  noon to noon, with daytime in grey.
+  noon to noon with daytime in grey, stretched where a sleep runs past noon so that it
+  is shown whole.
 - The heart-rate line is unbroken. Stretches the ring did not record are joined by a
   straight line, and hovering over one reads "no reading". Only a stretch longer than
   six hours is left open.
